@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Quién de la oficina? · Host</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.qr{background:#fff;border-radius:18px;padding:14px;display:grid;place-items:center;border:2px solid var(--line)}
+.qr svg{width:100%;max-width:360px;height:auto}
+.code{font-family:Unbounded,sans-serif;font-size:clamp(36px,8vw,64px);letter-spacing:.08em;color:var(--red)}
+.mini{display:flex;gap:14px;align-items:center;float:right;margin:0 0 10px 14px}
+.mini .qr{width:110px;padding:6px}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{display:flex;gap:10px;align-items:center;font-weight:600}
+.opt input{width:22px;height:22px;accent-color:var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{background:var(--bg);border:2px solid var(--line);font-weight:700;min-width:56px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:96px}
+.chips button{font-size:14px;font-weight:700;padding:5px 12px;border-radius:99px;border:2px solid var(--line);min-height:36px;background:var(--ink);color:var(--bg)}
+.chips .off{background:transparent;color:var(--mute);border-style:dashed}
+.count{font-family:Unbounded,sans-serif;font-size:clamp(40px,9vw,80px);color:var(--blue)}
+</style>
+</head>
+<body>
+<header><h1>¿Quién de la oficina?</h1><span class="pill" id="pill"></span></header>
+<main id="app"><div class="card">Cargando…</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const app = document.getElementById("app"), pill = document.getElementById("pill");
+let host = store.get("host"); // {room, hostKey}
+let S = null, msg = "", refresh = () => {};
+const LV = ["Tranqui", "Divertidas", "Polémica", "Picantes"], LVN = [10, 11, 12, 7];
+const opts = { mode: "votacion", count: 10, customNum: store.get("listaCifras") || "", levels: [1, 2, 3, 4], secret: true, selfVote: false, custom: store.get("lista") || "" };
+
+const playUrl = () => `${location.origin}/play.html?room=${host.room}`;
+const qrSVG = () => {
+  try { const q = qrcode(0, "M"); q.addData(playUrl()); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+  catch { return `<p>${esc(playUrl())}</p>`; }
+};
+
+function setupView() {
+  pill.textContent = "";
+  const cif = opts.mode === "cifras";
+  app.innerHTML = `<div class="card">
+    <h2 class="q" style="font-size:clamp(22px,4vw,32px)">Nueva partida</h2>
+    <p class="lbl">Juego</p>
+    <div class="seg"><button data-mode="votacion" aria-pressed="${!cif}">¿Quién de la oficina?</button><button data-mode="cifras" aria-pressed="${cif}">Cifras</button></div>
+    <p class="who" style="margin-top:8px">${cif ? "Sale una pregunta de números, cada uno tira su cifra y gana el que queda más cerca." : "Sale una pregunta y cada uno vota a un compañero."}</p>
+    ${cif ? `<p class="lbl" style="margin-top:14px">O pegá las tuyas: pregunta | respuesta (una por línea)</p>
+    <textarea id="customNum" placeholder="¿Cuántos metros mide el Obelisco? | 67,5 metros">${esc(opts.customNum)}</textarea>`
+    : `<p class="lbl" style="margin-top:14px">Niveles que se juegan</p>
+    <div class="seg" id="lvBox">${LV.map((n, i) => `<button data-lv="${i + 1}" aria-pressed="${opts.levels.includes(i + 1)}">${i + 1} · ${n}</button>`).join("")}</div>
+    <p class="lbl" style="margin-top:18px">O pegá otra lista (una pregunta por línea)</p>
+    <textarea id="custom" placeholder="Opcional">${esc(opts.custom)}</textarea>`}
+    <p class="who" id="qinfo" style="margin-top:6px"></p>
+    ${cif ? "" : `<div class="opts">
+      <label class="opt"><input type="checkbox" id="secret" ${opts.secret ? "checked" : ""}> Voto secreto (solo se ven los totales)</label>
+      <label class="opt"><input type="checkbox" id="self" ${opts.selfVote ? "checked" : ""}> Se puede votar a uno mismo</label>
+    </div>`}
+    <div class="row"><button class="btn" id="create">Crear sala</button></div>
+    ${msg ? `<div class="msg">${esc(msg)}</div>` : ""}
+  </div>`;
+  qinfo();
+}
+const strip = (t) => t.split("\n").map((x) => x.replace(/^\s*(?:[-*•]+|\d+\s*[.)\-:])\s*/, "").trim()).filter(Boolean);
+const lines = () => (opts.mode === "cifras" ? opts.customNum.split("\n").map((x) => x.trim()).filter((x) => x.includes("|")) : strip(opts.custom));
+function qinfo() {
+  const n = lines().length, el = document.getElementById("qinfo");
+  if (!el) return;
+  if (opts.mode === "cifras") { el.textContent = n ? `${n} ${n === 1 ? "pregunta propia" : "preguntas propias"}: se juega con esas, en ese orden.` : "Se juegan 10 preguntas al azar."; return; }
+  const tot = opts.levels.reduce((x, l) => x + LVN[l - 1], 0);
+  el.textContent = n ? `${n} ${n === 1 ? "pregunta pegada" : "preguntas pegadas"}: se juega con esas en vez de los niveles.` : `Se juegan ${tot} preguntas de los niveles elegidos, en orden.`;
+}
+
+function render() {
+  if (!host) return setupView();
+  if (!S) return;
+  if (S.error) { msg = S.error + ". Creá una sala nueva."; host = null; store.del("host"); return setupView(); }
+  const joined = S.players.length;
+  pill.textContent = S.phase === "lobby" || S.phase === "end" ? `Sala ${S.room}` : `${S.qi + 1} / ${S.total}`;
+  const m = msg ? `<div class="msg">${esc(msg)}</div>` : "";
+
+  if (S.phase === "lobby") {
+    app.innerHTML = `<div class="card lobby">
+      <div class="qr">${qrSVG()}</div>
+      <div>
+        <p class="lbl">Escaneen el QR o entren a</p>
+        <p style="font-weight:700;word-break:break-all;margin:0 0 6px">${esc(location.host)}/play.html</p>
+        <p class="lbl" style="margin-top:12px">Código de sala</p>
+        <div class="code">${esc(S.room)}</div>
+        <p class="lbl" style="margin-top:18px">Conectados: ${joined} de ${S.names.length}</p>
+        <div class="chips">${S.names.map((n) => S.players.includes(n) ? `<button data-release="${esc(n)}" title="Liberar este nombre">${esc(n)}</button>` : `<button class="off" disabled>${esc(n)}</button>`).join("")}</div>
+        <p class="who">Si alguien eligió mal su nombre, tocalo para liberarlo.</p>
+        <p class="who"><b>Para la tele:</b> abrí ${esc(location.host)}/tv.html y poné el código ${esc(S.room)}. Desde este dispositivo manejás la partida.</p>
+        <div class="row"><button class="btn" id="start" ${joined < 2 ? "disabled" : ""}>Empezar (${S.total} preguntas)</button><button class="ghost" id="newRoom">Nueva sala</button></div>
+        ${m}
+      </div></div>`;
+  } else if (S.phase === "vote") {
+    app.innerHTML = `<div class="card">
+      <div class="mini"><div class="qr">${qrSVG()}</div></div>
+      <p class="lbl">${S.level ? esc(S.level) + " · " : ""}Pregunta ${S.qi + 1} de ${S.total}</p>
+      <h2 class="q">${esc(S.q)}</h2>
+      <div class="count">${S.voted.length}<span style="font-size:.45em;color:var(--mute)"> / ${joined} ${S.mode === "cifras" ? "respondieron" : "votaron"}</span></div>
+      <div class="chips">${S.players.map((n) => `<span class="${S.voted.includes(n) ? "on" : ""}">${esc(n)}</span>`).join("")}</div>
+      <div class="row"><button class="btn" id="reveal" ${S.voted.length ? "" : "disabled"}>Revelar resultados</button><button class="ghost" id="skip">Saltear pregunta</button></div>
+      ${m}</div>`;
+  } else if (S.phase === "reveal") {
+    const last = S.qi === S.total - 1;
+    app.innerHTML = `<div class="card">
+      <h2 class="q" style="font-size:clamp(20px,4vw,30px)">${esc(S.q)}</h2>
+      ${revealAny(S)}
+      <div class="row"><button class="btn" id="next">${last ? "Ver el ranking final" : "Siguiente pregunta"}</button><button class="ghost" id="redo">Repetir votación</button></div>
+      ${m}</div>`;
+  } else if (S.phase === "end") {
+    app.innerHTML = `<div class="card">${endAny(S)}
+      <div class="row"><button class="btn" id="restart">Otra ronda, mismos jugadores</button><button class="ghost" id="newRoom">Nueva sala</button></div>
+      ${m}</div>`;
+  }
+  fx(app, S);
+}
+
+function connect() {
+  refresh = poll(host.room, (s) => { S = s; render(); });
+}
+
+async function act(action, extra = {}) {
+  msg = "";
+  try { await api({ action, room: host.room, hostKey: host.hostKey, ...extra }); }
+  catch (e) { msg = e.message; render(); }
+  refresh();
+}
+
+app.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.mode) { opts.mode = d.mode; return setupView(); }
+  if (d.count) { opts.count = +d.count; return setupView(); }
+  if (d.lv) { const l = +d.lv; opts.levels = opts.levels.includes(l) ? opts.levels.filter((x) => x !== l) : [...opts.levels, l].sort(); if (!opts.levels.length) opts.levels = [l]; return setupView(); }
+  if (d.release) return act("release", { name: d.release });
+  switch (b.id) {
+    case "create": {
+      b.disabled = true; msg = "";
+      try {
+        const r = await api({ action: "create", mode: opts.mode, count: opts.count, levels: opts.levels, secret: opts.secret, selfVote: opts.selfVote, custom: lines() });
+        host = r; store.set("host", host); S = null; connect();
+      } catch (er) { msg = er.message; setupView(); }
+      break;
+    }
+    case "newRoom": host = null; store.del("host"); location.reload(); break;
+    case "start": case "reveal": case "next": case "redo": case "skip": case "restart": act(b.id); break;
+  }
+});
+app.addEventListener("change", (e) => {
+  if (e.target.id === "secret") opts.secret = e.target.checked;
+  if (e.target.id === "self") opts.selfVote = e.target.checked;
+});
+app.addEventListener("input", (e) => { if (e.target.id === "customNum") { opts.customNum = e.target.value; store.set("listaCifras", opts.customNum); qinfo(); }
+  if (e.target.id === "custom") { opts.custom = e.target.value; store.set("lista", opts.custom); qinfo(); } });
+
+host ? connect() : setupView();
+}
+</script>
+</body>
+</html>

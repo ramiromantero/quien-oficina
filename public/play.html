@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Quién de la oficina?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+main{max-width:620px}
+header{max-width:620px}
+input{width:100%;font:inherit;font-size:24px;font-weight:700;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:56px}
+.wait{padding:36px 22px}
+.wait .big{font-size:clamp(26px,7vw,40px);margin:8px 0}
+</style>
+</head>
+<body>
+<header><h1>¿Quién de la oficina?</h1><span class="pill" id="pill"></span></header>
+<main id="app"><div class="card">Cargando…</div></main>
+<script src="common.js"></script>
+<script>
+{
+const app = document.getElementById("app"), pill = document.getElementById("pill");
+const room = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+let S = null, msg = "", was = null, sending = false, refresh = () => {};
+
+function render() {
+  const m = msg ? `<div class="msg">${esc(msg)}</div>` : "";
+  if (!room) {
+    app.innerHTML = `<form class="card" id="roomForm"><p class="lbl">Código de sala</p><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"><div class="row"><button class="btn" type="submit">Entrar</button></div></form>`;
+    return;
+  }
+  if (!S) return;
+  if (S.error) { app.innerHTML = `<div class="card center wait"><div class="big">${esc(S.error)}</div><div class="row" style="justify-content:center"><a href="play.html"><button class="ghost">Poner otro código</button></a></div></div>`; return; }
+  pill.textContent = S.me ? S.me : `Sala ${S.room}`;
+
+  if (!S.me) {
+    app.innerHTML = `<div class="card"><p class="lbl">Sala ${esc(S.room)}</p><h2 class="q" style="font-size:clamp(24px,7vw,34px)">¿Quién sos?</h2>
+      <div class="grid">${S.names.map((n) => `<button class="name" data-join="${esc(n)}" ${S.players.includes(n) && n !== was ? "disabled" : ""}>${esc(n)}</button>`).join("")}</div>
+      <p class="who">Los nombres apagados ya los eligió otro celu.</p>${m}</div>`;
+    return;
+  }
+  if (S.phase === "lobby") {
+    app.innerHTML = `<div class="card center wait"><p class="lbl">Estás adentro</p><div class="big" style="color:var(--red)">${esc(S.me)}</div><p>Esperando que arranque la partida…</p>
+      <div class="chips" style="justify-content:center">${S.players.map((n) => `<span class="on">${esc(n)}</span>`).join("")}</div>
+      <div class="row" style="justify-content:center"><button class="ghost" data-change="1">No soy ${esc(S.me)}</button></div></div>`;
+  } else if (S.phase === "vote" && S.mode === "cifras") {
+    const prev = document.getElementById("num"), keep = prev && prev.dataset.k === S.key ? prev.value : "", foc = document.activeElement === prev;
+    app.innerHTML = `<form class="card" id="numForm"><p class="lbl">Pregunta ${S.qi + 1} de ${S.total}</p><h2 class="q" style="font-size:clamp(22px,6.5vw,34px)">${esc(S.q)}</h2>
+      <input id="num" data-k="${esc(S.key)}" inputmode="decimal" autocomplete="off" placeholder="Tu número" style="letter-spacing:0;text-transform:none">
+      <div class="row"><button class="btn" type="submit">${S.myVote === null ? "Enviar" : "Cambiar respuesta"}</button></div>
+      <p class="who">${S.myVote === null ? "Escribí tu cifra y enviá." : `Enviaste <b>${fmt(S.myVote, S.unit)}</b>${S.unit ? " " + esc(S.unit) : ""}. Podés cambiarla hasta que se revele.`} · ${S.voted.length} de ${S.players.length} respondieron</p>${m}</form>`;
+    const el = document.getElementById("num"); el.value = keep; if (foc) el.focus();
+  } else if (S.phase === "vote") {
+    app.innerHTML = `<div class="card"><p class="lbl">${S.level ? esc(S.level) + " · " : ""}Pregunta ${S.qi + 1} de ${S.total}</p><h2 class="q" style="font-size:clamp(22px,6.5vw,34px)">${esc(S.q)}</h2>
+      <div class="grid">${S.names.map((n) => `<button class="name ${S.myVote === n ? "sel" : ""}" data-vote="${esc(n)}" ${!S.selfVote && n === S.me ? "disabled" : ""}>${esc(n)}</button>`).join("")}</div>
+      <p class="who">${S.myVote ? `Votaste a <b>${esc(S.myVote)}</b>. Podés cambiarlo hasta que se revele.` : "Tocá un nombre para votar."} · ${S.voted.length} de ${S.players.length} votaron</p>${m}</div>`;
+  } else if (S.phase === "reveal") {
+    app.innerHTML = `<div class="card"><h2 class="q" style="font-size:clamp(18px,5vw,24px)">${esc(S.q)}</h2>${revealAny(S)}<p class="who">Esperando la próxima pregunta…</p></div>`;
+  } else if (S.phase === "end") {
+    app.innerHTML = `<div class="card">${endAny(S)}</div>`;
+  }
+  fx(app, S, true);
+}
+
+async function sendNum() {
+  const el = document.getElementById("num"), v = parseNum(el.value);
+  if (!Number.isFinite(v)) { msg = "Poné un número"; return render(); }
+  if (sending) return; sending = true; msg = "";
+  try { await api({ action: "vote", room, device: DEVICE, value: v }); el.value = ""; }
+  catch (er) { msg = er.message; render(); }
+  sending = false; refresh();
+}
+
+app.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id === "numForm") return sendNum();
+  const c = document.getElementById("code").value.trim().toUpperCase();
+  if (c) location.href = `play.html?room=${encodeURIComponent(c)}`;
+});
+
+app.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || b.disabled || sending) return;
+  const d = b.dataset;
+  if (b.closest("form") || (!d.join && !d.vote && !d.change)) return;
+  if (d.change) { was = S.me; S.me = null; render(); return; }
+  sending = true; msg = "";
+  try {
+    if (d.join) await api({ action: "join", room, device: DEVICE, name: d.join });
+    if (d.vote) { S.myVote = d.vote; render(); await api({ action: "vote", room, device: DEVICE, to: d.vote }); }
+  } catch (er) { msg = er.message; render(); }
+  sending = false;
+  refresh();
+});
+
+if (room) refresh = poll(room, (s) => { S = s; msg = ""; render(); });
+else render();
+}
+</script>
+</body>
+</html>

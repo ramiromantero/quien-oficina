@@ -1,0 +1,63 @@
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#141418);--card:light-dark(#fff,#23232b);--ink:light-dark(#17171c,#f4f1e8);--mute:light-dark(#5b5a63,#a9a7b0);--soft:light-dark(#f1eee4,#2f2f38);--red:#ff4d2e;--blue:#2b59ff;--line:light-dark(#17171c,#3a3a44)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.big{font-family:Unbounded,Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;color:var(--ink)}
+button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{background:var(--red);color:#fff;font-weight:700;font-size:17px;box-shadow:0 4px 0 var(--line)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+.btn:disabled{opacity:.5}
+.ghost{background:transparent;border:2px solid var(--line);font-weight:600}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto;padding:18px 16px 0}
+header h1{font-size:clamp(20px,4vw,28px)}
+.pill{font-weight:700;font-size:14px;background:var(--ink);color:var(--bg);border-radius:99px;padding:4px 12px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 48px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:22px;box-shadow:0 6px 0 var(--line)}
+.q{font-size:clamp(24px,5vw,44px);margin:6px 0 18px}
+.lbl{font-size:14px;font-weight:700;color:var(--mute);margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.name{background:var(--bg);border:2px solid var(--line);font-weight:700;font-size:18px}
+.name:disabled{opacity:.3}
+.name.sel{background:var(--red);color:#fff;border-color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.bar{display:grid;grid-template-columns:7em minmax(0,1fr) 2.2em;gap:10px;align-items:center;margin:8px 0;font-weight:700}
+.track{background:var(--soft);border-radius:10px;height:34px;overflow:hidden}
+.fill{height:100%;background:var(--blue);border-radius:10px;animation:grow .8s cubic-bezier(.2,.9,.3,1.1) both}
+.win .fill{background:var(--red)}
+.win{color:var(--red)}
+@keyframes grow{from{width:0}}
+.winner{font-size:clamp(30px,7vw,60px);color:var(--red);margin:4px 0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.chips span{font-size:14px;font-weight:700;padding:5px 12px;border-radius:99px;border:2px solid var(--line)}
+.chips .on{background:var(--ink);color:var(--bg)}
+.who{font-size:14px;color:var(--mute);margin-top:14px}
+.who b{color:var(--ink)}
+.msg{background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 14px;font-weight:600;margin-top:14px}
+.medal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0;border-bottom:2px dashed var(--soft)}
+.medal small{color:var(--mute);display:block}
+.center{text-align:center}
+.enter .card{animation:cardin .5s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes cardin{from{opacity:0;transform:translateY(28px) scale(.96)}}
+.enter .q{animation:qin .55s .12s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes qin{from{opacity:0;transform:translateY(14px)}}
+.pop{transform-origin:left center}
+.center .pop{transform-origin:center}
+.enter .pop{animation:pop .75s cubic-bezier(.2,1.5,.4,1) both;animation-delay:var(--d,1s)}
+@keyframes pop{0%{opacity:0;transform:scale(.2) rotate(-8deg)}65%{opacity:1;transform:scale(1.14) rotate(2deg)}100%{opacity:1;transform:none}}
+.enter .lblin{animation:fade .3s both;animation-delay:var(--d,1s)}
+@keyframes fade{from{opacity:0}}
+.enter .rowin{animation:rowin .4s ease-out both;animation-delay:calc(var(--d,0s) + var(--i,0)*.12s)}
+@keyframes rowin{from{opacity:0;transform:translateX(-18px)}}
+.enter .fill{animation-delay:calc(var(--d,0s) + .15s + var(--i,0)*.12s)}
+.enter .win.rowin b:last-child,.enter .win.rowin span:last-child{animation:bump .5s both;animation-delay:calc(var(--d,0s) + var(--i,0)*.12s + .5s)}
+.bump{animation:bump .4s}
+@keyframes bump{50%{transform:scale(1.25)}}
+.count{transform-origin:left center}
+.chips .on{animation:chip .35s cubic-bezier(.2,1.5,.4,1)}
+@keyframes chip{from{transform:scale(.6)}}
+.name.sel{animation:bump .3s}
+.confetti{position:fixed;top:-16px;width:10px;height:14px;pointer-events:none;z-index:9;animation:fall cubic-bezier(.3,.2,.6,1) forwards}
+@keyframes fall{to{transform:translate(var(--x),108vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pill:empty{display:none}

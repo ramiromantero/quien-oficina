@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Quién de la oficina? · Tele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+header,main{max-width:1500px}
+body{font-size:clamp(16px,1.5vw,26px)}
+.lbl,.who,.chips span{font-size:.85em}
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4vw;align-items:center}
+@media(max-width:760px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.qr{background:#fff;border-radius:18px;padding:14px;display:grid;place-items:center;border:2px solid var(--line)}
+.qr svg{width:100%;max-width:min(70vh,560px);height:auto}
+.code{font-family:Unbounded,sans-serif;font-size:clamp(40px,8vw,120px);letter-spacing:.08em;color:var(--red);line-height:1}
+.q{font-size:clamp(28px,5vw,84px)}
+.count{font-family:Unbounded,sans-serif;font-size:clamp(44px,8vw,120px);color:var(--blue);line-height:1}
+.mini{float:right;margin:0 0 10px 14px}.mini .qr{width:clamp(110px,14vw,220px);padding:6px}
+.bar{grid-template-columns:8em minmax(0,1fr) 2.2em}.track{height:clamp(34px,4.5vh,60px)}
+.winner{font-size:clamp(34px,7vw,110px)}
+input{width:100%;font:inherit;font-size:32px;font-weight:700;text-transform:uppercase;letter-spacing:.2em;text-align:center;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+#fs{position:fixed;right:12px;bottom:10px;z-index:40;font:700 13px Inter,sans-serif;background:#0008;color:#fff;border:0;border-radius:99px;padding:8px 14px;min-height:0;cursor:pointer}:fullscreen #fs,:-webkit-full-screen #fs{display:none}
+</style>
+</head>
+<body>
+<header><h1>¿Quién de la oficina?</h1><span class="pill" id="pill"></span></header>
+<main id="app"><div class="card">Cargando…</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const app = document.getElementById("app"), pill = document.getElementById("pill");
+const room = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+const playUrl = `${location.origin}/play.html?room=${room}`;
+const qrSVG = () => { try { const q = qrcode(0, "M"); q.addData(playUrl); q.make(); return q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); } catch { return ""; } };
+
+function render(S) {
+  if (S.error) { app.innerHTML = `<div class="card center"><div class="big q">${esc(S.error)}</div><a href="tv.html"><button class="ghost">Poner otro código</button></a></div>`; return; }
+  const joined = S.players.length;
+  pill.textContent = S.phase === "lobby" || S.phase === "end" ? `Sala ${S.room}` : `${S.qi + 1} / ${S.total}`;
+  if (S.phase === "lobby") {
+    app.innerHTML = `<div class="card lobby"><div class="qr">${qrSVG()}</div><div>
+      <p class="lbl">Escaneá el QR o entrá a</p>
+      <p style="font-weight:700;word-break:break-all;margin:0">${esc(location.host)}/play.html</p>
+      <p class="lbl" style="margin-top:1em">Código de sala</p><div class="code">${esc(S.room)}</div>
+      <p class="lbl" style="margin-top:1.2em">Conectados: ${joined} de ${S.names.length}</p>
+      <div class="chips">${S.names.map((n) => `<span class="${S.players.includes(n) ? "on" : ""}" style="${S.players.includes(n) ? "" : "opacity:.4;border-style:dashed"}">${esc(n)}</span>`).join("")}</div>
+    </div></div>`;
+  } else if (S.phase === "vote") {
+    app.innerHTML = `<div class="card"><div class="mini"><div class="qr">${qrSVG()}</div></div>
+      <p class="lbl">${S.level ? esc(S.level) + " · " : ""}Pregunta ${S.qi + 1} de ${S.total}</p>
+      <h2 class="q">${esc(S.q)}</h2>
+      <div class="count">${S.voted.length}<span style="font-size:.4em;color:var(--mute)"> / ${joined} ${S.mode === "cifras" ? "respondieron" : "votaron"}</span></div>
+      <div class="chips">${S.players.map((n) => `<span class="${S.voted.includes(n) ? "on" : ""}">${esc(n)}</span>`).join("")}</div></div>`;
+  } else if (S.phase === "reveal") {
+    app.innerHTML = `<div class="card"><p class="lbl">${S.level ? esc(S.level) : ""}</p><h2 class="q" style="font-size:clamp(22px,3vw,48px)">${esc(S.q)}</h2>${revealAny(S)}</div>`;
+  } else if (S.phase === "end") {
+    app.innerHTML = `<div class="card">${endAny(S)}</div>`;
+  }
+  fx(app, S);
+}
+
+if (room) poll(room, render);
+else {
+  app.innerHTML = `<form class="card" id="f" style="max-width:520px;margin:0 auto"><p class="lbl">Código de sala</p><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" autofocus><div class="row"><button class="btn" type="submit">Mostrar en esta pantalla</button></div></form>`;
+  document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); const c = document.getElementById("code").value.trim().toUpperCase(); if (c) location.href = `tv.html?room=${encodeURIComponent(c)}`; });
+}
+}
+</script>
+<button id="fs" type="button">Pantalla completa</button>
+<script>
+{
+const b=document.getElementById("fs"),d=document.documentElement;
+const can=d.requestFullscreen||d.webkitRequestFullscreen;
+const tog=()=>{try{(document.fullscreenElement||document.webkitFullscreenElement)?(document.exitFullscreen||document.webkitExitFullscreen).call(document):can.call(d)}catch{}};
+if(!can)b.remove();else{b.addEventListener("click",e=>{e.stopPropagation();tog()});addEventListener("keydown",e=>{if(e.key==="f"||e.key==="F")tog()})}
+}
+</script>
+</body>
+</html>
