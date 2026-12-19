@@ -1,6 +1,8 @@
 import { getStore } from "@netlify/blobs";
 
-const NAMES = ["Rami", "Rafi", "Gely", "Pedro", "Marote", "Diegote", "Sofi", "Mati", "Nati", "Lobo"];
+// Cada jugador elige su nombre al entrar; no hay lista fija.
+const MAX_PLAYERS = 40;
+const cleanName = (n) => String(n || "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
 
 const LEVELS = [
   {
@@ -352,7 +354,7 @@ export default async (req) => {
       total: s.qs.length,
       q: s.qs[s.qi] ?? null,
       level: s.lv?.[s.qi] ?? null,
-      names: NAMES,
+      names: players.map((p) => p.name),
       secret: s.secret,
       selfVote: s.selfVote,
       players: players.map((p) => p.name),
@@ -430,12 +432,13 @@ export default async (req) => {
   if (!s) return err("No existe esa sala", 404);
 
   if (b.action === "join") {
-    const name = String(b.name || "");
-    if (!NAMES.includes(name)) return err("Nombre inválido");
+    const name = cleanName(b.name);
+    if (!name) return err("Escribí tu nombre");
     if (!b.device) return err("Falta el dispositivo");
     const players = await getPlayers(store, room);
-    const owner = players.find((p) => p.name === name);
-    if (owner && owner.device !== b.device) return err(`${name} ya está tomado desde otro celu`, 409);
+    const owner = players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (owner && owner.device !== b.device) return err(`Ya hay alguien que se llama ${owner.name}. Agregale algo para distinguirte.`, 409);
+    if (!players.some((p) => p.device === b.device) && players.length >= MAX_PLAYERS) return err("La sala está llena", 409);
     const prev = players.find((p) => p.device === b.device && p.name !== name);
     if (prev) await store.delete(kPlayer(room, prev.name));
     await store.setJSON(kPlayer(room, name), { device: b.device, at: Date.now() });
@@ -453,7 +456,7 @@ export default async (req) => {
       await store.setJSON(kVotes(room, s) + encodeURIComponent(me.name), { to: value, at: Date.now() });
       return J({ ok: true });
     }
-    if (!NAMES.includes(b.to)) return err("Opción inválida");
+    if (!players.some((p) => p.name === b.to)) return err("Opción inválida");
     if (!s.selfVote && b.to === me.name) return err("No podés votarte a vos mismo");
     await store.setJSON(kVotes(room, s) + encodeURIComponent(me.name), { to: b.to, at: Date.now() });
     return J({ ok: true });

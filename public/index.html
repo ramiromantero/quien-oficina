@@ -96,9 +96,9 @@ function render() {
         <p style="font-weight:700;word-break:break-all;margin:0 0 6px">${esc(location.host)}/play.html</p>
         <p class="lbl" style="margin-top:12px">Código de sala</p>
         <div class="code">${esc(S.room)}</div>
-        <p class="lbl" style="margin-top:18px">Conectados: ${joined} de ${S.names.length}</p>
-        <div class="chips">${S.names.map((n) => S.players.includes(n) ? `<button data-release="${esc(n)}" title="Liberar este nombre">${esc(n)}</button>` : `<button class="off" disabled>${esc(n)}</button>`).join("")}</div>
-        <p class="who">Si alguien eligió mal su nombre, tocalo para liberarlo.</p>
+        <p class="lbl" style="margin-top:18px">Conectados: ${joined}</p>
+        <div class="chips">${joined ? S.players.map((n) => `<button data-release="${esc(n)}" title="Sacar a este jugador">${esc(n)}</button>`).join("") : `<span style="border-style:dashed;opacity:.6">Todavía no entró nadie</span>`}</div>
+        <p class="who">Cada uno elige su nombre al entrar. Tocá un nombre para sacarlo de la sala.</p>
         <p class="who"><b>Para la tele:</b> abrí ${esc(location.host)}/tv.html y poné el código ${esc(S.room)}. Desde este dispositivo manejás la partida.</p>
         <div class="row"><button class="btn" id="start" ${joined < 2 ? "disabled" : ""}>Empezar (${S.total} preguntas)</button><button class="ghost" id="newRoom">Nueva sala</button></div>
         ${m}

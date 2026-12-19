@@ -36,9 +36,12 @@ function render() {
   pill.textContent = S.me ? S.me : `Sala ${S.room}`;
 
   if (!S.me) {
-    app.innerHTML = `<div class="card"><p class="lbl">Sala ${esc(S.room)}</p><h2 class="q" style="font-size:clamp(24px,7vw,34px)">¿Quién sos?</h2>
-      <div class="grid">${S.names.map((n) => `<button class="name" data-join="${esc(n)}" ${S.players.includes(n) && n !== was ? "disabled" : ""}>${esc(n)}</button>`).join("")}</div>
-      <p class="who">Los nombres apagados ya los eligió otro celu.</p>${m}</div>`;
+    const prev = document.getElementById("nick"), keep = prev ? prev.value : (was || store.get("nick") || ""), foc = document.activeElement === prev;
+    app.innerHTML = `<form class="card" id="joinForm"><p class="lbl">Sala ${esc(S.room)}</p><h2 class="q" style="font-size:clamp(24px,7vw,34px)">¿Cómo te llamás?</h2>
+      <input id="nick" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Tu nombre o apodo" style="letter-spacing:0;text-transform:none">
+      <div class="row"><button class="btn" type="submit">Entrar</button></div>
+      ${S.players.length ? `<p class="who">Ya entraron: ${S.players.map(esc).join(", ")}</p>` : ""}${m}</form>`;
+    const el = document.getElementById("nick"); el.value = keep; if (foc) el.focus();
     return;
   }
   if (S.phase === "lobby") {
@@ -54,7 +57,7 @@ function render() {
     const el = document.getElementById("num"); el.value = keep; if (foc) el.focus();
   } else if (S.phase === "vote") {
     app.innerHTML = `<div class="card"><p class="lbl">${S.level ? esc(S.level) + " · " : ""}Pregunta ${S.qi + 1} de ${S.total}</p><h2 class="q" style="font-size:clamp(22px,6.5vw,34px)">${esc(S.q)}</h2>
-      <div class="grid">${S.names.map((n) => `<button class="name ${S.myVote === n ? "sel" : ""}" data-vote="${esc(n)}" ${!S.selfVote && n === S.me ? "disabled" : ""}>${esc(n)}</button>`).join("")}</div>
+      <div class="grid">${S.players.map((n) => `<button class="name ${S.myVote === n ? "sel" : ""}" data-vote="${esc(n)}" ${!S.selfVote && n === S.me ? "disabled" : ""}>${esc(n)}</button>`).join("")}</div>
       <p class="who">${S.myVote ? `Votaste a <b>${esc(S.myVote)}</b>. Podés cambiarlo hasta que se revele.` : "Tocá un nombre para votar."} · ${S.voted.length} de ${S.players.length} votaron</p>${m}</div>`;
   } else if (S.phase === "reveal") {
     app.innerHTML = `<div class="card"><h2 class="q" style="font-size:clamp(18px,5vw,24px)">${esc(S.q)}</h2>${revealAny(S)}<p class="who">Esperando la próxima pregunta…</p></div>`;
@@ -62,6 +65,15 @@ function render() {
     app.innerHTML = `<div class="card">${endAny(S)}</div>`;
   }
   fx(app, S, true);
+}
+
+async function sendJoin() {
+  const el = document.getElementById("nick"), name = el.value.replace(/\s+/g, " ").trim();
+  if (!name) { msg = "Escribí tu nombre"; return render(); }
+  if (sending) return; sending = true; msg = "";
+  try { await api({ action: "join", room, device: DEVICE, name }); store.set("nick", name); was = null; }
+  catch (er) { msg = er.message; sending = false; return render(); }
+  sending = false; refresh();
 }
 
 async function sendNum() {
@@ -76,6 +88,7 @@ async function sendNum() {
 app.addEventListener("submit", (e) => {
   e.preventDefault();
   if (e.target.id === "numForm") return sendNum();
+  if (e.target.id === "joinForm") return sendJoin();
   const c = document.getElementById("code").value.trim().toUpperCase();
   if (c) location.href = `play.html?room=${encodeURIComponent(c)}`;
 });
@@ -83,11 +96,10 @@ app.addEventListener("submit", (e) => {
 app.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled || sending) return;
   const d = b.dataset;
-  if (b.closest("form") || (!d.join && !d.vote && !d.change)) return;
+  if (b.closest("form") || (!d.vote && !d.change)) return;
   if (d.change) { was = S.me; S.me = null; render(); return; }
   sending = true; msg = "";
   try {
-    if (d.join) await api({ action: "join", room, device: DEVICE, name: d.join });
     if (d.vote) { S.myVote = d.vote; render(); await api({ action: "vote", room, device: DEVICE, to: d.vote }); }
   } catch (er) { msg = er.message; render(); }
   sending = false;

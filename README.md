@@ -5,7 +5,7 @@ Juego de votación: el host proyecta una pregunta, cada uno escanea el QR y vota
 - `public/index.html`: pantalla del host de los juegos (QR, pregunta, resultados).
 - `public/play.html`: pantalla de cada jugador.
 - `public/tv.html`: pantalla solo para mostrar (tele); se entra con el código de sala.
-- `netlify/functions/api.mjs`: API + estado en Netlify Blobs. Los nombres y las preguntas se editan arriba de este archivo.
+- `netlify/functions/api.mjs`: API + estado en Netlify Blobs. Las preguntas se editan arriba de este archivo; los nombres los escribe cada jugador al entrar.
 
 ## Deploy
 
