@@ -61,3 +61,6 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 48px}
 @keyframes fall{to{transform:translate(var(--x),108vh) rotate(var(--r))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .pill:empty{display:none}
+.by{text-align:center;font-size:12px;color:var(--mute);opacity:.75;padding:0 16px 18px;margin-top:-28px}
+.by a{color:inherit;font-weight:600;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.by a:hover,.by a:focus-visible{text-decoration-color:currentColor;opacity:1}
