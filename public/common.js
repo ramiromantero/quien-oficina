@@ -60,7 +60,7 @@ function endHTML(s) {
   const pts = {};
   (s.history || []).forEach((h) => h.tally.forEach(([n, c]) => (pts[n] = (pts[n] || 0) + c)));
   const rank = Object.entries(pts).sort((a, b) => b[1] - a[1]);
-  return `<p class="lbl">El más votado de la oficina</p>
+  return `<p class="lbl">El más votado del grupo</p>
   <div class="big winner pop" style="--d:.6s">${esc(rank[0]?.[0] || "—")}</div>
   ${barsHTML(rank)}
   <p class="lbl" style="margin-top:24px">Títulos de la partida</p>

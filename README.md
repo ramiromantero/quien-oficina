@@ -1,4 +1,4 @@
-# ¿Quién de la oficina?
+# ¿Quién del grupo?
 
 Juego de votación: el host proyecta una pregunta, cada uno escanea el QR y vota desde su celu.
 
