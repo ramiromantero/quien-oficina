@@ -38,8 +38,10 @@ textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px sol
 const app = document.getElementById("app"), pill = document.getElementById("pill");
 let host = store.get("host"); // {room, hostKey}
 let S = null, msg = "", refresh = () => {};
-const LV = ["Tranqui", "Divertidas", "Polémica", "Picantes"], LVN = [10, 11, 12, 7];
-const opts = { mode: "votacion", count: 10, customNum: store.get("listaCifras") || "", levels: [1, 2, 3, 4], secret: true, selfVote: false, custom: store.get("lista") || "" };
+const LV = ["Tranqui", "Divertidas", "Polémica", "Picantes"];
+// Cantidad de preguntas por nivel en cada tipo de grupo (igual que en el servidor).
+const GROUPS = { amigos: "Amigos", familia: "Familia", oficina: "Oficina" }, LVNS = {"oficina": [10, 11, 12, 7], "amigos": [10, 10, 10, 8], "familia": [10, 10, 10, 8]};
+const opts = { group: GROUPS[store.get("grupo")] ? store.get("grupo") : "amigos", mode: "votacion", count: 10, customNum: store.get("listaCifras") || "", levels: [1, 2, 3, 4], secret: true, selfVote: false, custom: store.get("lista") || "" };
 
 const playUrl = () => `${location.origin}/play.html?room=${host.room}`;
 const qrSVG = () => {
@@ -57,7 +59,9 @@ function setupView() {
     <p class="who" style="margin-top:8px">${cif ? "Sale una pregunta de números, cada uno tira su cifra y gana el que queda más cerca." : "Sale una pregunta y cada uno vota a alguien del grupo."}</p>
     ${cif ? `<p class="lbl" style="margin-top:14px">O pegá las tuyas: pregunta | respuesta (una por línea)</p>
     <textarea id="customNum" placeholder="¿Cuántos metros mide el Obelisco? | 67,5 metros">${esc(opts.customNum)}</textarea>`
-    : `<p class="lbl" style="margin-top:14px">Niveles que se juegan</p>
+    : `<p class="lbl" style="margin-top:14px">¿Qué grupo son?</p>
+    <div class="seg" id="grBox">${Object.entries(GROUPS).map(([k, n]) => `<button data-group="${k}" aria-pressed="${opts.group === k}">${n}</button>`).join("")}</div>
+    <p class="lbl" style="margin-top:14px">Niveles que se juegan</p>
     <div class="seg" id="lvBox">${LV.map((n, i) => `<button data-lv="${i + 1}" aria-pressed="${opts.levels.includes(i + 1)}">${i + 1} · ${n}</button>`).join("")}</div>
     <p class="lbl" style="margin-top:18px">O pegá otra lista (una pregunta por línea)</p>
     <textarea id="custom" placeholder="Opcional">${esc(opts.custom)}</textarea>`}
@@ -77,7 +81,7 @@ function qinfo() {
   const n = lines().length, el = document.getElementById("qinfo");
   if (!el) return;
   if (opts.mode === "cifras") { el.textContent = n ? `${n} ${n === 1 ? "pregunta propia" : "preguntas propias"}: se juega con esas, en ese orden.` : "Se juegan 10 preguntas al azar."; return; }
-  const tot = opts.levels.reduce((x, l) => x + LVN[l - 1], 0);
+  const tot = opts.levels.reduce((x, l) => x + LVNS[opts.group][l - 1], 0);
   el.textContent = n ? `${n} ${n === 1 ? "pregunta pegada" : "preguntas pegadas"}: se juega con esas en vez de los niveles.` : `Se juegan ${tot} preguntas de los niveles elegidos, en orden.`;
 }
 
@@ -143,6 +147,7 @@ app.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.mode) { opts.mode = d.mode; return setupView(); }
+  if (d.group) { opts.group = d.group; store.set("grupo", d.group); return setupView(); }
   if (d.count) { opts.count = +d.count; return setupView(); }
   if (d.lv) { const l = +d.lv; opts.levels = opts.levels.includes(l) ? opts.levels.filter((x) => x !== l) : [...opts.levels, l].sort(); if (!opts.levels.length) opts.levels = [l]; return setupView(); }
   if (d.release) return act("release", { name: d.release });
@@ -150,7 +155,7 @@ app.addEventListener("click", async (e) => {
     case "create": {
       b.disabled = true; msg = "";
       try {
-        const r = await api({ action: "create", mode: opts.mode, count: opts.count, levels: opts.levels, secret: opts.secret, selfVote: opts.selfVote, custom: lines() });
+        const r = await api({ action: "create", group: opts.group, mode: opts.mode, count: opts.count, levels: opts.levels, secret: opts.secret, selfVote: opts.selfVote, custom: lines() });
         host = r; store.set("host", host); S = null; connect();
       } catch (er) { msg = er.message; setupView(); }
       break;

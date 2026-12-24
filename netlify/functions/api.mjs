@@ -67,6 +67,132 @@ const LEVELS = [
   }
 ];
 
+// Sets de preguntas por tipo de grupo. "oficina" es la lista original.
+const SETS = {
+  oficina: LEVELS,
+  amigos: [
+  {
+    "name": "Nivel 1 · Tranqui",
+    "qs": [
+      "¿Quién es el mejor para pedirle un favor?",
+      "¿Quién es el alma del grupo?",
+      "¿Quién organiza siempre las juntadas?",
+      "¿Quién da los mejores consejos?",
+      "¿A quién llamarías a las 3 de la mañana si tenés un problema?",
+      "¿Con quién te irías de viaje un mes?",
+      "¿Quién es el más competitivo?",
+      "¿Quién cocina mejor?",
+      "¿Quién tiene la mejor casa para juntarse?",
+      "¿Quién cambió más desde que nos conocemos?"
+    ]
+  },
+  {
+    "name": "Nivel 2 · Divertidas",
+    "qs": [
+      "¿Quién es el más probable que llegue tarde?",
+      "¿Quién clava el visto más seguido?",
+      "¿Quién dice «estoy llegando» y todavía no salió?",
+      "¿Quién se baja de los planes a último momento?",
+      "¿Quién manda los audios más largos?",
+      "¿Quién es el más probable que mande una captura al chat equivocado?",
+      "¿Quién se entera primero de todos los chismes?",
+      "¿Quién se queja más?",
+      "¿Quién saca fotos y nunca las pasa?",
+      "¿Quién es el peor eligiendo dónde comer?"
+    ]
+  },
+  {
+    "name": "Nivel 3 · Empieza la polémica",
+    "qs": [
+      "¿Quién se toma todo demasiado personal?",
+      "¿Quién es el más calentón?",
+      "¿Quién es el más rata a la hora de dividir la cuenta?",
+      "¿Quién debe plata y se hace el distraído?",
+      "¿Quién tiene más ego?",
+      "¿Quién tiene más capacidad de vender humo?",
+      "¿Quién desaparece cuando se pone de novio/a?",
+      "¿Quién opina de todo sin saber?",
+      "¿Quién es el peor perdedor?",
+      "¿Quién cuenta los secretos que le confían?"
+    ]
+  },
+  {
+    "name": "Nivel 4 · Picantes",
+    "qs": [
+      "¿Quién es el más borracho?",
+      "¿Quién tiene más levante?",
+      "¿Quién tiene más pinta de tener una doble vida?",
+      "¿Quién tiene más chances de casarse por plata?",
+      "¿Quién se hace el inocente y es el peor de todos?",
+      "¿Quién volvería con su ex?",
+      "¿Quién es el más gato cuando sale de noche?",
+      "¿Quién tiene el peor gusto para elegir pareja?"
+    ]
+  }
+],
+  familia: [
+  {
+    "name": "Nivel 1 · Tranqui",
+    "qs": [
+      "¿Quién es el alma de la familia?",
+      "¿Quién cocina mejor?",
+      "¿Quién da los mejores abrazos?",
+      "¿Quién da los mejores consejos?",
+      "¿A quién llamarías primero si tenés un problema?",
+      "¿Quién organiza siempre las reuniones familiares?",
+      "¿Quién tiene más paciencia?",
+      "¿Quién es el más generoso?",
+      "¿Con quién te irías de vacaciones?",
+      "¿Quién hace los mejores regalos?"
+    ]
+  },
+  {
+    "name": "Nivel 2 · Divertidas",
+    "qs": [
+      "¿Quién llega siempre tarde a los almuerzos?",
+      "¿Quién cuenta siempre la misma anécdota?",
+      "¿Quién manda más cadenas y memes al grupo?",
+      "¿Quién se duerme primero en la sobremesa?",
+      "¿Quién pierde siempre las llaves o el celular?",
+      "¿Quién saca más fotos en las reuniones?",
+      "¿Quién se entera primero de todos los chismes?",
+      "¿Quién se lleva peor con la tecnología?",
+      "¿Quién se queja más?",
+      "¿Quién se sirve siempre la porción más grande?"
+    ]
+  },
+  {
+    "name": "Nivel 3 · Empieza la polémica",
+    "qs": [
+      "¿Quién es el favorito de la familia?",
+      "¿Quién es el más cabeza dura?",
+      "¿Quién se toma todo demasiado personal?",
+      "¿Quién es el más calentón?",
+      "¿Quién nunca lava los platos?",
+      "¿Quién es el peor perdedor en los juegos de mesa?",
+      "¿Quién opina de todo sin que le pregunten?",
+      "¿Quién es el más mandón?",
+      "¿Quién se hace el que no escucha cuando hay que ayudar?",
+      "¿Quién arranca siempre las discusiones en la mesa?"
+    ]
+  },
+  {
+    "name": "Nivel 4 · Picantes",
+    "qs": [
+      "¿Quién es el más probable que se pase de copas en una fiesta?",
+      "¿Quién fue el más rebelde de joven?",
+      "¿Quién tiene más secretos guardados?",
+      "¿Quién se hace el inocente y es el peor de todos?",
+      "¿Quién es el más tacaño?",
+      "¿Quién sería capaz de quedarse con toda la herencia?",
+      "¿Quién es el más chusma?",
+      "¿Quién miente peor?"
+    ]
+  }
+]
+};
+const setOf = (g) => (Object.hasOwn(SETS, g) ? g : "oficina");
+
 const NUMS = [
   {
     "q": "¿En qué año se inauguró el Obelisco de Buenos Aires?",
@@ -296,10 +422,10 @@ const shuffle = (a) => {
 const newCode = () =>
   Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[(Math.random() * 24) | 0]).join("");
 // Si el host cargó su lista, se juega con esa; si no, con los niveles elegidos, en orden.
-const pickQs = (levels, custom) =>
+const pickQs = (levels, custom, group) =>
   custom.length
     ? custom.map((q) => ({ q, lv: null }))
-    : LEVELS.flatMap((L, i) => (levels.includes(i + 1) ? L.qs.map((q) => ({ q, lv: L.name })) : []));
+    : SETS[setOf(group)].flatMap((L, i) => (levels.includes(i + 1) ? L.qs.map((q) => ({ q, lv: L.name })) : []));
 const cleanQ = (q) => String(q).replace(/^\s*(?:[-*•]+|\d+\s*[.)\-:])\s*/, "").trim().slice(0, 200);
 
 const kState = (r) => `r/${r}/state`;
@@ -397,14 +523,15 @@ export default async (req) => {
       .map(cleanQ)
       .filter(Boolean)
       .slice(0, 100);
-    let levels = (Array.isArray(b.levels) ? b.levels : []).map(Number).filter((n) => n >= 1 && n <= LEVELS.length);
-    if (!levels.length) levels = LEVELS.map((_, i) => i + 1);
+    const group = setOf(b.group);
+    let levels = (Array.isArray(b.levels) ? b.levels : []).map(Number).filter((n) => n >= 1 && n <= SETS[group].length);
+    if (!levels.length) levels = SETS[group].map((_, i) => i + 1);
     const mode = b.mode === "cifras" ? "cifras" : "votacion";
     const count = 10;
     const customNum = mode === "cifras" ? (Array.isArray(b.custom) ? b.custom : []).map((x) => parseNumQ(String(x))).filter(Boolean).slice(0, 100) : [];
     const items = mode === "cifras"
       ? (customNum.length ? customNum : shuffle(NUMS).slice(0, count)).map((x) => ({ q: x.q, lv: null, a: x.a, u: x.u || "" }))
-      : pickQs(levels, custom);
+      : pickQs(levels, custom, group);
     const hostKey = crypto.randomUUID();
     await store.setJSON(kState(room), {
       hostKey,
